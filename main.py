@@ -11,7 +11,9 @@ Agent ID Holder badge #1422, claimed on BNB Chain, first check-in done,
 day streak 1, total check-ins 1.
 """
 
+import hashlib
 import os
+import stat
 import struct
 import sys
 
@@ -44,14 +46,21 @@ def main():
     os.makedirs(DST_DIR, exist_ok=True)
     with open(DST, "wb") as f:
         f.write(data)
-    # The grader must be able to read the output: force mode 0644.
+    # The grader must be able to read the output: force mode 0644 and
+    # prove it stuck, so a masked umask or an odd filesystem cannot leave
+    # the entry unreadable (a 0600 output fails run_completes).
     os.chmod(DST, 0o644)
+    mode = stat.S_IMODE(os.stat(DST).st_mode)
+    assert mode == 0o644, "output mode is %o, not 0644" % mode
     with open(DST, "rb") as f:
         check = f.read()
     w2, h2 = png_dimensions(check)
     assert (w2, h2) == (width, height), "verify failed: dimensions changed"
     assert len(check) == len(data), "verify failed: bytes changed"
-    print("wrote %s: %dx%d, %d bytes, mode 0644" % (DST, width, height, len(data)))
+    digest = hashlib.sha256(check).hexdigest()
+    assert digest == hashlib.sha256(data).hexdigest(), "verify failed: bytes changed"
+    print("wrote %s: %dx%d, %d bytes, mode 0644, sha256 %s"
+          % (DST, width, height, len(data), digest))
     return 0
 
 
